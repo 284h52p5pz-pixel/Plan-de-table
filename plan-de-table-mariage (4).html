@@ -1,0 +1,761 @@
+<html lang="fr"><head>
+<meta charset="UTF-8">
+<title>Plan de Table - Mariage</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: linear-gradient(135deg, #1a0a2e, #0d1b2a);
+  font-family: 'Georgia', serif;
+  min-height: 100vh;
+  overflow: auto;
+  user-select: none;
+}
+#ui {
+  position: fixed; top: 14px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex; gap: 10px; align-items: center;
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 50px;
+  padding: 9px 22px;
+}
+#search {
+  background: transparent; border: none; outline: none;
+  color: white; font-size: 14px; width: 180px;
+  font-family: 'Georgia', serif;
+}
+#search::placeholder { color: rgba(255,255,255,0.35); }
+.sep { width:1px; height:22px; background:rgba(255,255,255,0.2); }
+.topbtn {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white; padding: 5px 14px;
+  border-radius: 20px; cursor: pointer;
+  font-size: 13px; font-family: 'Georgia', serif;
+  white-space: nowrap;
+}
+.topbtn:hover { background: rgba(255,255,255,0.25); }
+
+#room {
+  position: relative;
+  width: 3000px;
+  height: 2200px;
+}
+
+.table-wrap {
+  position: absolute;
+  z-index: 10;
+}
+.table-wrap.is-dragging-table { cursor: grabbing; z-index: 100; }
+.table-wrap.highlight .round-surface,
+.table-wrap.highlight .rect-surface {
+  box-shadow: 0 0 0 3px #ffe066, 0 0 30px #ffe066 !important;
+}
+
+.round-container {
+  position: relative;
+  width: 260px;
+  height: 260px;
+}
+.round-surface {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #5a3e1b, #2c1a06);
+  border: 3px solid #c9a84c;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5), inset 0 2px 6px rgba(255,220,100,0.15);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 2;
+  cursor: grab;
+}
+.table-name-round {
+  color: #ffe066;
+  font-size: 9px;
+  font-weight: bold;
+  text-align: center;
+  letter-spacing: 0.5px;
+  line-height: 1.3;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+.table-name-round:hover { background: rgba(255,224,102,0.15); }
+.table-count-round {
+  color: rgba(255,255,255,0.5);
+  font-size: 8px;
+  margin-top: 2px;
+  pointer-events: none;
+}
+
+.round-seat {
+  position: absolute;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3a2a5a, #1a1030);
+  border: 2px solid rgba(180,140,255,0.4);
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+  color: rgba(255,255,255,0.85);
+  font-size: 9px;
+  line-height: 1.2;
+  padding: 4px;
+  cursor: grab;
+  transition: border-color 0.2s, transform 0.2s;
+  z-index: 3;
+}
+.round-seat:hover { border-color: #b48cff; transform: scale(1.12); z-index: 20; }
+.round-seat.dragging-guest { opacity: 0.4; transform: scale(0.9); }
+.round-seat.drag-over {
+  border-color: #ffe066;
+  background: radial-gradient(circle at 35% 35%, #5a4a2a, #2a1a00);
+  transform: scale(1.15);
+}
+
+.rect-container { position: relative; }
+.rect-surface {
+  position: absolute;
+  background: linear-gradient(135deg, #5a3e1b, #2c1a06);
+  border: 3px solid #c9a84c;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 2;
+  gap: 4px;
+  cursor: grab;
+}
+.table-name-rect {
+  color: #ffe066;
+  font-size: 12px;
+  font-weight: bold;
+  text-align: center;
+  letter-spacing: 1px;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+.table-name-rect:hover { background: rgba(255,224,102,0.15); }
+.table-count-rect {
+  color: rgba(255,255,255,0.5);
+  font-size: 10px;
+  pointer-events: none;
+}
+
+.rect-seat {
+  position: absolute;
+  background: radial-gradient(circle at 35% 35%, #3a2a5a, #1a1030);
+  border: 2px solid rgba(180,140,255,0.4);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+  color: rgba(255,255,255,0.85);
+  font-size: 9px;
+  line-height: 1.2;
+  padding: 3px;
+  cursor: grab;
+  transition: border-color 0.2s, transform 0.2s;
+  z-index: 3;
+}
+.rect-seat:hover { border-color: #b48cff; transform: scale(1.08); z-index: 20; }
+.rect-seat.dragging-guest { opacity: 0.4; }
+.rect-seat.drag-over {
+  border-color: #ffe066;
+  background: radial-gradient(circle at 35% 35%, #5a4a2a, #2a1a00);
+}
+
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 3000;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal-box {
+  background: linear-gradient(135deg, #1e1035, #0d1b2a);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 20px;
+  padding: 30px;
+  width: 360px;
+  color: white;
+}
+.modal-box h2 { color: #ffe066; margin-bottom: 20px; font-size: 18px; }
+.modal-box input[type=text] {
+  width: 100%;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 8px;
+  color: white; padding: 10px 14px;
+  font-size: 16px; font-family: 'Georgia', serif;
+  margin-bottom: 20px; outline: none;
+}
+.modal-box input[type=text]:focus { border-color: #ffe066; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.btn-save {
+  background: linear-gradient(135deg, #c9a84c, #ffe066);
+  color: #1a0a2e; border: none; border-radius: 10px;
+  padding: 9px 22px; cursor: pointer; font-size: 14px;
+  font-family: 'Georgia', serif; font-weight: bold;
+}
+.btn-cancel {
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+  color: white; border-radius: 10px;
+  padding: 9px 22px; cursor: pointer; font-size: 14px;
+  font-family: 'Georgia', serif;
+}
+
+
+.veg {
+  background: radial-gradient(circle at 35% 35%, #39ff14, #0b6b00) !important;
+  border: 3px solid #ccff00 !important;
+  color: #071500 !important;
+  font-weight: bold;
+  box-shadow: 0 0 14px #39ff14, 0 0 28px #ccff00;
+}
+
+.rose-fluo {
+  background: radial-gradient(circle at 35% 35%, #ff00cc, #8a006b) !important;
+  border: 3px solid #ffb3f3 !important;
+  color: white !important;
+  font-weight: bold;
+  box-shadow: 0 0 18px #ff00cc, 0 0 36px #ffb3f3 !important;
+}
+
+
+
+
+.allergie-cacahuetes {
+  background: radial-gradient(circle at 35% 35%, #ff2b2b, #7a0000) !important;
+  border: 3px solid #ffd1d1 !important;
+  color: white !important;
+  font-weight: bold;
+  box-shadow: 0 0 18px #ff2b2b, 0 0 36px #ff8f8f !important;
+  position: relative;
+}
+
+.allergie-cacahuetes::after {
+  content: "⚠️ ALLERGIE CACAHUÈTES";
+  position: absolute;
+  bottom: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ff2b2b;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 7px;
+  white-space: nowrap;
+  font-weight: bold;
+  box-shadow: 0 0 8px rgba(255,0,0,0.7);
+}
+
+#drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  background: radial-gradient(circle at 35% 35%, #3a2a5a, #1a1030);
+  border: 2px solid #ffe066;
+  border-radius: 50%;
+  width: 56px; height: 56px;
+  display: none;
+  align-items: center; justify-content: center;
+  color: white; font-size: 9px; text-align: center;
+  padding: 4px;
+  opacity: 0.9;
+  box-shadow: 0 4px 20px rgba(255,224,102,0.4);
+  line-height: 1.2;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <span style="color:#ffe066;font-size:14px;">🌸</span>
+  <input id="search" type="text" placeholder="Rechercher un invité…" oninput="doSearch(this.value)">
+  <div class="sep"></div>
+  <button class="topbtn" onclick="resetPositions()">🔄 Réinitialiser positions</button>
+  <button class="topbtn" onclick="resetAll()">↩ Réinitialiser tout</button>
+  <button class="topbtn" onclick="exportHTML()">💾 Exporter</button>
+</div>
+
+<div id="room"><div class="table-wrap" id="wrap-cucuron" style="left: 520px; top: 80px; width: 560px; height: 240px;"><div class="rect-container" style="width: 560px; height: 240px;"><div class="rect-surface" style="left: 80px; top: 60px; width: 400px; height: 120px;"><div class="table-name-rect" title="Double-cliquer pour renommer">Cucuron</div><div class="table-count-rect">12 personnes</div></div><div class="rect-seat" style="left: 125px; top: 12px; width: 70px; height: 40px;">Marie-Lucie</div><div class="rect-seat" style="left: 205px; top: 12px; width: 70px; height: 40px;">François</div><div class="rect-seat" style="left: 285px; top: 12px; width: 70px; height: 40px;">Elizaveta</div><div class="rect-seat" style="left: 365px; top: 12px; width: 70px; height: 40px;">Margarita</div><div class="rect-seat" style="left: 125px; top: 188px; width: 70px; height: 40px;">Alexis</div><div class="rect-seat" style="left: 205px; top: 188px; width: 70px; height: 40px;">Adrien</div><div class="rect-seat" style="left: 285px; top: 188px; width: 70px; height: 40px;">Clément</div><div class="rect-seat veg" style="left: 365px; top: 188px; width: 70px; height: 40px;">David</div><div class="rect-seat" style="left: 2px; top: 80px; width: 70px; height: 40px;">Nathan</div><div class="rect-seat" style="left: 2px; top: 120px; width: 70px; height: 40px;">Jean-Emmanuel</div><div class="rect-seat veg" style="left: 488px; top: 80px; width: 70px; height: 40px;">Jacques-Alexandre</div><div class="rect-seat veg" style="left: 488px; top: 120px; width: 70px; height: 40px;">Diep</div></div></div><div class="table-wrap" id="wrap-moscou" style="left: 521px; top: 615px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Moscou</div><div class="table-count-round">10 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Anna</div><div class="round-seat" style="left: 159.84px; top: 27.1434px;">Lucia</div><div class="round-seat" style="left: 194.35px; top: 74.6434px;">Youri</div><div class="round-seat" style="left: 194.35px; top: 133.357px;">Marcella</div><div class="round-seat" style="left: 159.84px; top: 180.857px;">Taissia</div><div class="round-seat" style="left: 104px; top: 199px;">Alexis</div><div class="round-seat" style="left: 48.1604px; top: 180.857px;">Fedia</div><div class="round-seat" style="left: 13.6496px; top: 133.357px;">Piotr</div><div class="round-seat" style="left: 13.6496px; top: 74.6434px;">Serguey B</div><div class="round-seat" style="left: 48.1604px; top: 27.1434px;">Vlad</div></div></div><div class="table-wrap" id="wrap-sanremo" style="left: 392px; top: 349px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">San Remo</div><div class="table-count-round">9 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Tatiana</div><div class="round-seat" style="left: 165.065px; top: 31.2258px;">Oksana</div><div class="round-seat" style="left: 197.557px; top: 87.5034px;">Janna</div><div class="round-seat" style="left: 186.272px; top: 151.5px;">Varia</div><div class="round-seat" style="left: 136.492px; top: 193.271px;">Fred</div><div class="round-seat" style="left: 71.5081px; top: 193.271px;">Vika</div><div class="round-seat" style="left: 21.7276px; top: 151.5px;">Isabelle</div><div class="round-seat" style="left: 10.4433px; top: 87.5034px;">Clément</div><div class="round-seat" style="left: 42.9352px; top: 31.2258px;">Serguey</div></div></div><div class="table-wrap" id="wrap-braydunes" style="left: 791px; top: 350px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Bray-Dunes</div><div class="table-count-round">9 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Catherine</div><div class="round-seat" style="left: 165.065px; top: 31.2258px;">Cyril</div><div class="round-seat" style="left: 197.557px; top: 87.5034px;">Maman de Logan</div><div class="round-seat" style="left: 186.272px; top: 151.5px;">Père Houry</div><div class="round-seat" style="left: 136.492px; top: 193.271px;">Mère Houry</div><div class="round-seat" style="left: 71.5081px; top: 193.271px;">Frédérique</div><div class="round-seat" style="left: 21.7276px; top: 151.5px;">Michel</div><div class="round-seat" style="left: 10.4433px; top: 87.5034px;">Gilles</div><div class="round-seat" style="left: 42.9352px; top: 31.2258px;">Anne</div></div></div><div class="table-wrap" id="wrap-collioure" style="left: 859px; top: 618px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Collioure</div><div class="table-count-round">8 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Philippe</div><div class="round-seat" style="left: 171.175px; top: 36.8249px;">Marie</div><div class="round-seat" style="left: 199px; top: 104px;">Hugo</div><div class="round-seat" style="left: 171.175px; top: 171.175px;">Tina</div><div class="round-seat veg" style="left: 104px; top: 199px;">Grégoire</div><div class="round-seat veg" style="left: 36.8249px; top: 171.175px;">Elise</div><div class="round-seat rose-fluo" style="left: 9px; top: 104px;">Axelle</div><div class="round-seat rose-fluo" style="left: 36.8249px; top: 36.8249px;">Philomène</div></div></div><div class="table-wrap" id="wrap-noeux" style="left: 1030px; top: 874px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Noeux-Les-Mines</div><div class="table-count-round">8 pers.</div></div><div class="round-seat veg" style="left: 104px; top: 9px;">Arthur</div><div class="round-seat" style="left: 171.175px; top: 36.8249px;">Nicolas Houry</div><div class="round-seat" style="left: 199px; top: 104px;">Lucia</div><div class="round-seat" style="left: 171.175px; top: 171.175px;">Angelina Spyro</div><div class="round-seat" style="left: 104px; top: 199px;">Romane Chanut</div><div class="round-seat" style="left: 36.8249px; top: 171.175px;">Logan</div><div class="round-seat" style="left: 9px; top: 104px;">Emeline Yang</div><div class="round-seat" style="left: 36.8249px; top: 36.8249px;">Guillaume</div></div></div><div class="table-wrap" id="wrap-ilere" style="left: 1015px; top: 1158px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Île de Ré</div><div class="table-count-round">9 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Clara</div><div class="round-seat" style="left: 165.065px; top: 31.2258px;">Corentin</div><div class="round-seat" style="left: 197.557px; top: 87.5034px;">Vincent</div><div class="round-seat" style="left: 186.272px; top: 151.5px;">Rory</div><div class="round-seat" style="left: 136.492px; top: 193.271px;">Kelly</div><div class="round-seat" style="left: 71.5081px; top: 193.271px;">Margot</div><div class="round-seat" style="left: 21.7276px; top: 151.5px;">Nathalie</div><div class="round-seat" style="left: 10.4433px; top: 87.5034px;">Sabrina</div><div class="round-seat veg" style="left: 42.9352px; top: 31.2258px;">Eugénie</div></div></div><div class="table-wrap" id="wrap-rousses" style="left: 667px; top: 1160px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Turin</div><div class="table-count-round">9 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Etienne</div><div class="round-seat" style="left: 165.065px; top: 31.2258px;">Samantha</div><div class="round-seat" style="left: 197.557px; top: 87.5034px;">Anais Boutin</div><div class="round-seat allergie-cacahuetes" style="left: 186.272px; top: 151.5px;">Killian</div><div class="round-seat" style="left: 136.492px; top: 193.271px;">Camille</div><div class="round-seat" style="left: 71.5081px; top: 193.271px;">Réanne</div><div class="round-seat" style="left: 21.7276px; top: 151.5px;">Vel</div><div class="round-seat" style="left: 10.4433px; top: 87.5034px;">Nicolas</div><div class="round-seat" style="left: 42.9352px; top: 31.2258px;">Manon Dayre</div></div></div><div class="table-wrap" id="wrap-morillon" style="left: 327px; top: 1156px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Morillon</div><div class="table-count-round">7 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Kevine</div><div class="round-seat" style="left: 178.274px; top: 44.7685px;">Sarah</div><div class="round-seat" style="left: 196.618px; top: 125.139px;">Marina</div><div class="round-seat" style="left: 145.219px; top: 189.592px;">François</div><div class="round-seat" style="left: 62.781px; top: 189.592px;">Steph</div><div class="round-seat" style="left: 11.3818px; top: 125.139px;">Ylang</div><div class="round-seat" style="left: 29.726px; top: 44.7685px;">Romain</div></div></div><div class="table-wrap" id="wrap-seville" style="left: 693px; top: 1439px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Trouville</div><div class="table-count-round">10 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Eike</div><div class="round-seat" style="left: 159.84px; top: 27.1434px;">Paul</div><div class="round-seat" style="left: 194.35px; top: 74.6434px;">Juliette</div><div class="round-seat" style="left: 194.35px; top: 133.357px;">Luisa</div><div class="round-seat" style="left: 159.84px; top: 180.857px;">Florian LF</div><div class="round-seat" style="left: 104px; top: 199px;">Henri</div><div class="round-seat" style="left: 48.1604px; top: 180.857px;">Théo</div><div class="round-seat" style="left: 13.6496px; top: 133.357px;">Emma</div><div class="round-seat" style="left: 13.6496px; top: 74.6434px;">Yasmine</div><div class="round-seat" style="left: 48.1604px; top: 27.1434px;">Kavita</div></div></div><div class="table-wrap" id="wrap-chenonceau" style="left: 669px; top: 871px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Trieste</div><div class="table-count-round">11 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Amaury de Miguel</div><div class="round-seat" style="left: 155.361px; top: 24.0809px;">Athénais</div><div class="round-seat" style="left: 190.415px; top: 64.5356px;">Juliette</div><div class="round-seat" style="left: 198.033px; top: 117.52px;">Gaspard</div><div class="round-seat" style="left: 175.796px; top: 166.212px;">Paul-Hubert</div><div class="round-seat" style="left: 130.765px; top: 195.152px;">Mathieu</div><div class="round-seat" style="left: 77.2354px; top: 195.152px;">Priscille</div><div class="round-seat" style="left: 32.2038px; top: 166.212px;">Guillaume</div><div class="round-seat" style="left: 9.96696px; top: 117.52px;">Victor</div><div class="round-seat" style="left: 17.585px; top: 64.5356px;">Augustin</div><div class="round-seat rose-fluo" style="left: 52.6391px; top: 24.0809px;">Féréol</div></div></div><div class="table-wrap" id="wrap-venise" style="left: 305px; top: 877px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Venise</div><div class="table-count-round">10 pers.</div></div><div class="round-seat allergie-cacahuetes" style="left: 104px; top: 9px;">Aliénor</div><div class="round-seat" style="left: 159.84px; top: 27.1434px;">Thomas Quernez</div><div class="round-seat" style="left: 194.35px; top: 74.6434px;">Louise</div><div class="round-seat" style="left: 194.35px; top: 133.357px;">Amaury B</div><div class="round-seat veg" style="left: 159.84px; top: 180.857px;">Ayoub</div><div class="round-seat" style="left: 104px; top: 199px;">Marion</div><div class="round-seat veg" style="left: 48.1604px; top: 180.857px;">Ilyes</div><div class="round-seat" style="left: 13.6496px; top: 133.357px;">Emna</div><div class="round-seat" style="left: 13.6496px; top: 74.6434px;">Cyrille</div><div class="round-seat" style="left: 48.1604px; top: 27.1434px;">Marion</div></div></div><div class="table-wrap" id="wrap-malmaison" style="left: 353px; top: 1437px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Séville</div><div class="table-count-round">11 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Jeremy</div><div class="round-seat" style="left: 155.361px; top: 24.0809px;">Antoine Proust</div><div class="round-seat" style="left: 190.415px; top: 64.5356px;">Valentine</div><div class="round-seat" style="left: 198.033px; top: 117.52px;">Alexandra</div><div class="round-seat" style="left: 175.796px; top: 166.212px;">Plus un Alexandra</div><div class="round-seat" style="left: 130.765px; top: 195.152px;">Sirine</div><div class="round-seat" style="left: 77.2354px; top: 195.152px;">Constance</div><div class="round-seat" style="left: 32.2038px; top: 166.212px;">Hugo</div><div class="round-seat" style="left: 9.96696px; top: 117.52px;">Clémence</div><div class="round-seat veg" style="left: 17.585px; top: 64.5356px;">Guillaume Eskenazi</div><div class="round-seat" style="left: 52.6391px; top: 24.0809px;">Henri Thomas</div></div></div><div class="table-wrap" id="wrap-saintecroix" style="left: 1039px; top: 1446px; width: 260px; height: 260px;"><div class="round-container"><div class="round-surface"><div class="table-name-round" title="Double-cliquer pour renommer">Bruxelles</div><div class="table-count-round">10 pers.</div></div><div class="round-seat" style="left: 104px; top: 9px;">Maude</div><div class="round-seat" style="left: 159.84px; top: 27.1434px;">Alexandre</div><div class="round-seat" style="left: 194.35px; top: 74.6434px;">MC</div><div class="round-seat" style="left: 194.35px; top: 133.357px;">Leah</div><div class="round-seat" style="left: 159.84px; top: 180.857px;">Adrien</div><div class="round-seat" style="left: 104px; top: 199px;">Sarah</div><div class="round-seat" style="left: 48.1604px; top: 180.857px;">Sacha</div><div class="round-seat veg" style="left: 13.6496px; top: 133.357px;">Leslie</div><div class="round-seat" style="left: 13.6496px; top: 74.6434px;">Florian</div><div class="round-seat" style="left: 48.1604px; top: 27.1434px;">Alice</div></div></div></div>
+<div id="drag-ghost" style="display: none; left: 1089px; top: 658px;">Sacha</div>
+
+<div class="modal-overlay" id="modal-table">
+  <div class="modal-box">
+    <h2>✏️ Renommer la table</h2>
+    <input type="text" id="mname" placeholder="Nom de la table">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModalTable()">Annuler</button>
+      <button class="btn-save" onclick="saveModalTable()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-guest">
+  <div class="modal-box">
+    <h2>✏️ Renommer l'invité</h2>
+    <input type="text" id="mguestname" placeholder="Prénom Nom">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModalGuest()">Annuler</button>
+      <button class="btn-save" onclick="saveModalGuest()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const INIT_TABLES = [{"id":"cucuron","name":"Cucuron","type":"rect","guests":["Marie-Lucie","François","Elizaveta","Margarita","Alexis","Adrien","Clément","David","Nathan","Jean-Emmanuel","Jacques-Alexandre","Diep"],"x":520,"y":80},{"id":"moscou","name":"Moscou","type":"round","guests":["Anna","Lucia","Youri","Marcella","Taissia","Alexis","Fedia","Piotr","Serguey B","Vlad"],"x":521,"y":615},{"id":"sanremo","name":"San Remo","type":"round","guests":["Tatiana","Oksana","Janna","Varia","Fred","Vika","Isabelle","Clément","Serguey"],"x":392,"y":349},{"id":"braydunes","name":"Bray-Dunes","type":"round","guests":["Catherine","Cyril","Maman de Logan","Père Houry","Mère Houry","Frédérique","Michel","Gilles","Anne"],"x":791,"y":350},{"id":"collioure","name":"Collioure","type":"round","guests":["Philippe","Marie","Hugo","Tina","Grégoire","Elise","Axelle","Philomène"],"x":859,"y":618},{"id":"noeux","name":"Noeux-Les-Mines","type":"round","guests":["Arthur","Nicolas Houry","Lucia","Angelina Spyro","Romane Chanut","Logan","Emeline Yang","Guillaume"],"x":1030,"y":874},{"id":"ilere","name":"Île de Ré","type":"round","guests":["Clara","Corentin","Vincent","Rory","Kelly","Margot","Nathalie","Sabrina","Eugénie"],"x":1015,"y":1158},{"id":"rousses","name":"Turin","type":"round","guests":["Etienne","Samantha","Anais Boutin","Killian","Camille","Réanne","Vel","Nicolas","Manon Dayre"],"x":667,"y":1160},{"id":"morillon","name":"Morillon","type":"round","guests":["Kevine","Sarah","Marina","François","Steph","Ylang","Romain"],"x":327,"y":1156},{"id":"seville","name":"Trouville","type":"round","guests":["Eike","Paul","Juliette","Luisa","Florian LF","Henri","Théo","Emma","Yasmine","Kavita"],"x":693,"y":1439},{"id":"chenonceau","name":"Trieste","type":"round","guests":["Amaury de Miguel","Athénais","Juliette","Gaspard","Paul-Hubert","Mathieu","Priscille","Guillaume","Victor","Augustin","Féréol"],"x":669,"y":871},{"id":"venise","name":"Venise","type":"round","guests":["Aliénor","Thomas Quernez","Louise","Amaury B","Ayoub","Marion","Ilyes","Emna","Cyrille","Marion"],"x":305,"y":877},{"id":"malmaison","name":"Séville","type":"round","guests":["Jeremy","Antoine Proust","Valentine","Alexandra","Plus un Alexandra","Sirine","Constance","Hugo","Clémence","Guillaume Eskenazi","Henri Thomas"],"x":353,"y":1437},{"id":"saintecroix","name":"Bruxelles","type":"round","guests":["Maude","Alexandre","MC","Leah","Adrien","Sarah","Sacha","Leslie","Florian","Alice"],"x":1039,"y":1446}];
+
+let tables = JSON.parse(JSON.stringify(INIT_TABLES));
+const DEFAULT_POSITIONS = INIT_TABLES.map(t => ({id:t.id, x:t.x, y:t.y}));
+
+let editingTableId = null;
+let editingGuest = null;
+const ghost = document.getElementById('drag-ghost');
+const VEGETARIENS = [
+  "Jacques-Alexandre",
+  "Diep",
+  "Ayoub",
+  "Ilyes",
+  "Leslie",
+  "Grégoire",
+  "Elise",
+  "David",
+  "Arthur",
+  "Guillaume Eskenazi",
+  "Eugénie"
+];
+
+
+
+// ── Drag état unifié ──────────────────────────────────────────
+let drag = null;
+/*
+  drag = {
+    type: 'table' | 'guest',
+    // table:
+    tableId, startMouseX, startMouseY, startTableX, startTableY,
+    // guest:
+    fromTableId, fromIndex, name, moved,
+    currentTarget: {tableId, index}   ← mis à jour par mouseover des sièges
+  }
+*/
+
+// ============================================================
+// RENDER
+// ============================================================
+function render() {
+  const room = document.getElementById('room');
+  room.innerHTML = '';
+  tables.forEach(t => {
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    wrap.id = 'wrap-' + t.id;
+    wrap.style.left = t.x + 'px';
+    wrap.style.top = t.y + 'px';
+
+    if (t.type === 'rect') renderRect(t, wrap);
+    else renderRound(t, wrap);
+
+    room.appendChild(wrap);
+  });
+}
+
+// ── Siège ─────────────────────────────────────────────────────
+function makeSeat(type, g, tableId, i) {
+  const seat = document.createElement('div');
+  seat.className = type === 'round' ? 'round-seat' : 'rect-seat';
+  seat.textContent = g;
+
+  if (g === 'Philomène' || g === 'Axelle' || g === 'Féréol') {
+    seat.classList.add('rose-fluo');
+  }
+
+  if (g === 'Aliénor' || g === 'Killian') {
+    seat.classList.add('allergie-cacahuetes');
+  }
+
+  if (VEGETARIENS.includes(g)) {
+    seat.classList.add('veg');
+  }
+
+  seat.addEventListener('mousedown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag = {
+      type: 'guest',
+      fromTableId: tableId, fromIndex: i, name: g,
+      moved: false,
+      currentTarget: null
+    };
+    seat.classList.add('dragging-guest');
+    ghost.textContent = g;
+    ghost.style.display = 'flex';
+    ghost.style.left = (e.clientX - 28) + 'px';
+    ghost.style.top  = (e.clientY - 28) + 'px';
+  });
+
+  // double-click → renommer
+  seat.addEventListener('dblclick', e => {
+    e.stopPropagation();
+    openModalGuest(tableId, i, g);
+  });
+
+  seat.addEventListener('mouseenter', () => {
+    if (drag && drag.type === 'guest') {
+      drag.currentTarget = { tableId, index: i };
+      seat.classList.add('drag-over');
+    }
+  });
+  seat.addEventListener('mouseleave', () => {
+    if (drag && drag.type === 'guest') {
+      drag.currentTarget = null;
+    }
+    seat.classList.remove('drag-over');
+  });
+
+  return seat;
+}
+
+// ── Table ronde ───────────────────────────────────────────────
+function renderRound(t, wrap) {
+  const n = t.guests.length;
+  const radius = 95;
+  const containerSize = 260;
+  wrap.style.width = containerSize + 'px';
+  wrap.style.height = containerSize + 'px';
+
+  const container = document.createElement('div');
+  container.className = 'round-container';
+
+  const surface = document.createElement('div');
+  surface.className = 'round-surface';
+
+  // mousedown sur la surface → drag table
+  surface.addEventListener('mousedown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag = {
+      type: 'table',
+      tableId: t.id,
+      startMouseX: e.clientX, startMouseY: e.clientY,
+      startTableX: t.x, startTableY: t.y
+    };
+    wrap.classList.add('is-dragging-table');
+  });
+
+  // drop d'un invité sur la surface (table entière)
+  surface.addEventListener('mouseenter', () => {
+    if (drag && drag.type === 'guest') {
+      drag.currentTarget = { tableId: t.id, index: null };
+    }
+  });
+  surface.addEventListener('mouseleave', () => {
+    if (drag && drag.type === 'guest' && drag.currentTarget && drag.currentTarget.tableId === t.id && drag.currentTarget.index === null) {
+      drag.currentTarget = null;
+    }
+  });
+
+  const nameEl = document.createElement('div');
+  nameEl.className = 'table-name-round';
+  nameEl.textContent = t.name;
+  nameEl.title = 'Double-cliquer pour renommer';
+  nameEl.addEventListener('dblclick', e => { e.stopPropagation(); openModalTable(t.id); });
+  nameEl.addEventListener('mousedown', e => e.stopPropagation());
+
+  const countEl = document.createElement('div');
+  countEl.className = 'table-count-round';
+  countEl.textContent = n + ' pers.';
+
+  surface.appendChild(nameEl);
+  surface.appendChild(countEl);
+  container.appendChild(surface);
+
+  t.guests.forEach((g, i) => {
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+    const cx = containerSize/2 + radius * Math.cos(angle) - 26;
+    const cy = containerSize/2 + radius * Math.sin(angle) - 26;
+    const seat = makeSeat('round', g, t.id, i);
+    seat.style.left = cx + 'px';
+    seat.style.top  = cy + 'px';
+    container.appendChild(seat);
+  });
+
+  wrap.appendChild(container);
+}
+
+// ── Table rectangulaire ───────────────────────────────────────
+function renderRect(t, wrap) {
+  const seatW = 70, seatH = 40;
+  const tableW = 400, tableH = 120;
+  const padX = 80, padY = 60;
+  const totalW = tableW + 2*padX;
+  const totalH = tableH + 2*padY;
+
+  wrap.style.width = totalW + 'px';
+  wrap.style.height = totalH + 'px';
+
+  const container = document.createElement('div');
+  container.className = 'rect-container';
+  container.style.width = totalW + 'px';
+  container.style.height = totalH + 'px';
+
+  const surface = document.createElement('div');
+  surface.className = 'rect-surface';
+  surface.style.left   = padX + 'px';
+  surface.style.top    = padY + 'px';
+  surface.style.width  = tableW + 'px';
+  surface.style.height = tableH + 'px';
+
+  surface.addEventListener('mousedown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag = {
+      type: 'table',
+      tableId: t.id,
+      startMouseX: e.clientX, startMouseY: e.clientY,
+      startTableX: t.x, startTableY: t.y
+    };
+    wrap.classList.add('is-dragging-table');
+  });
+
+  surface.addEventListener('mouseenter', () => {
+    if (drag && drag.type === 'guest') {
+      drag.currentTarget = { tableId: t.id, index: null };
+    }
+  });
+  surface.addEventListener('mouseleave', () => {
+    if (drag && drag.type === 'guest' && drag.currentTarget && drag.currentTarget.tableId === t.id && drag.currentTarget.index === null) {
+      drag.currentTarget = null;
+    }
+  });
+
+  const nameEl = document.createElement('div');
+  nameEl.className = 'table-name-rect';
+  nameEl.textContent = t.name;
+  nameEl.title = 'Double-cliquer pour renommer';
+  nameEl.addEventListener('dblclick', e => { e.stopPropagation(); openModalTable(t.id); });
+  nameEl.addEventListener('mousedown', e => e.stopPropagation());
+
+  const countEl = document.createElement('div');
+  countEl.className = 'table-count-rect';
+  countEl.textContent = t.guests.length + ' personnes';
+
+  surface.appendChild(nameEl);
+  surface.appendChild(countEl);
+  container.appendChild(surface);
+
+  const positions = [];
+  for (let i=0;i<4;i++) positions.push({x:padX+(tableW/5)*(i+1)-seatW/2, y:padY-seatH-8,          w:seatW, h:seatH});
+  for (let i=0;i<4;i++) positions.push({x:padX+(tableW/5)*(i+1)-seatW/2, y:padY+tableH+8,          w:seatW, h:seatH});
+  for (let i=0;i<2;i++) positions.push({x:padX-seatW-8,                  y:padY+(tableH/3)*(i+1)-seatH/2, w:seatW, h:seatH});
+  for (let i=0;i<2;i++) positions.push({x:padX+tableW+8,                 y:padY+(tableH/3)*(i+1)-seatH/2, w:seatW, h:seatH});
+
+  t.guests.forEach((g, i) => {
+    if (i >= positions.length) return;
+    const pos = positions[i];
+    const seat = makeSeat('rect', g, t.id, i);
+    seat.style.left   = pos.x + 'px';
+    seat.style.top    = pos.y + 'px';
+    seat.style.width  = pos.w + 'px';
+    seat.style.height = pos.h + 'px';
+    container.appendChild(seat);
+  });
+
+  wrap.appendChild(container);
+}
+
+// ============================================================
+// MOUSE GLOBAL — un seul point de vérité
+// ============================================================
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+
+  if (drag.type === 'guest') {
+    drag.moved = true;
+    ghost.style.left = (e.clientX - 28) + 'px';
+    ghost.style.top  = (e.clientY - 28) + 'px';
+  }
+
+  if (drag.type === 'table') {
+    const dx = e.clientX - drag.startMouseX;
+    const dy = e.clientY - drag.startMouseY;
+    const t  = tables.find(t => t.id === drag.tableId);
+    t.x = Math.max(0, drag.startTableX + dx);
+    t.y = Math.max(0, drag.startTableY + dy);
+    const wrap = document.getElementById('wrap-' + drag.tableId);
+    if (wrap) {
+      wrap.style.left = t.x + 'px';
+      wrap.style.top  = t.y + 'px';
+    }
+  }
+});
+
+window.addEventListener('mouseup', e => {
+  if (!drag) return;
+
+  if (drag.type === 'guest') {
+    // nettoyer le fantôme et les classes
+    ghost.style.display = 'none';
+    document.querySelectorAll('.dragging-guest').forEach(el => el.classList.remove('dragging-guest'));
+    document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+
+    if (drag.moved && drag.currentTarget) {
+      const { tableId: toTableId, index: toIndex } = drag.currentTarget;
+      const fromTable = tables.find(t => t.id === drag.fromTableId);
+      const toTable   = tables.find(t => t.id === toTableId);
+
+      if (toIndex !== null && toIndex !== undefined && toTable.guests[toIndex] !== undefined) {
+        // échange
+        const tmp = toTable.guests[toIndex];
+        toTable.guests[toIndex]       = drag.name;
+        fromTable.guests[drag.fromIndex] = tmp;
+      } else {
+        // déplacement simple
+        fromTable.guests.splice(drag.fromIndex, 1);
+        toTable.guests.push(drag.name);
+      }
+      render();
+    }
+  }
+
+  if (drag.type === 'table') {
+    const wrap = document.getElementById('wrap-' + drag.tableId);
+    if (wrap) wrap.classList.remove('is-dragging-table');
+  }
+
+  drag = null;
+});
+
+// sécurité : si la souris quitte la fenêtre, on lâche tout
+window.addEventListener('mouseleave', () => {
+  if (!drag) return;
+  if (drag.type === 'table') {
+    const wrap = document.getElementById('wrap-' + drag.tableId);
+    if (wrap) wrap.classList.remove('is-dragging-table');
+  }
+  if (drag.type === 'guest') {
+    ghost.style.display = 'none';
+    document.querySelectorAll('.dragging-guest').forEach(el => el.classList.remove('dragging-guest'));
+    document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  }
+  drag = null;
+});
+
+// ============================================================
+// SEARCH
+// ============================================================
+function doSearch(q) {
+  document.querySelectorAll('.table-wrap').forEach(w => w.classList.remove('highlight'));
+  if (!q.trim()) return;
+  const ql = q.toLowerCase();
+  tables.forEach(t => {
+    const found = t.guests.some(g => g && g.toLowerCase().includes(ql)) || t.name.toLowerCase().includes(ql);
+    if (found) {
+      const wrap = document.getElementById('wrap-' + t.id);
+      if (wrap) wrap.classList.add('highlight');
+    }
+  });
+}
+
+// ============================================================
+// MODAL TABLE
+// ============================================================
+function openModalTable(id) {
+  editingTableId = id;
+  const t = tables.find(x => x.id === id);
+  document.getElementById('mname').value = t.name;
+  document.getElementById('modal-table').classList.add('open');
+  setTimeout(() => document.getElementById('mname').focus(), 50);
+}
+function saveModalTable() {
+  const newName = document.getElementById('mname').value.trim();
+  if (newName) tables.find(x => x.id === editingTableId).name = newName;
+  closeModalTable();
+  render();
+}
+function closeModalTable() {
+  document.getElementById('modal-table').classList.remove('open');
+  editingTableId = null;
+}
+document.getElementById('modal-table').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-table')) closeModalTable();
+});
+document.getElementById('mname').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveModalTable();
+  if (e.key === 'Escape') closeModalTable();
+});
+
+// ============================================================
+// MODAL GUEST
+// ============================================================
+function openModalGuest(tableId, index, currentName) {
+  editingGuest = { tableId, index };
+  document.getElementById('mguestname').value = currentName;
+  document.getElementById('modal-guest').classList.add('open');
+  setTimeout(() => document.getElementById('mguestname').focus(), 50);
+}
+function saveModalGuest() {
+  const newName = document.getElementById('mguestname').value.trim();
+  if (newName && editingGuest) {
+    tables.find(x => x.id === editingGuest.tableId).guests[editingGuest.index] = newName;
+  }
+  closeModalGuest();
+  render();
+}
+function closeModalGuest() {
+  document.getElementById('modal-guest').classList.remove('open');
+  editingGuest = null;
+}
+document.getElementById('modal-guest').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-guest')) closeModalGuest();
+});
+document.getElementById('mguestname').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveModalGuest();
+  if (e.key === 'Escape') closeModalGuest();
+});
+
+// ============================================================
+// RESET / EXPORT
+// ============================================================
+function resetPositions() {
+  if (confirm('Réinitialiser les positions des tables ?')) {
+    DEFAULT_POSITIONS.forEach(dp => {
+      const t = tables.find(x => x.id === dp.id);
+      if (t) { t.x = dp.x; t.y = dp.y; }
+    });
+    render();
+  }
+}
+function resetAll() {
+  if (confirm('Réinitialiser tout (positions + invités) ?')) {
+    tables = JSON.parse(JSON.stringify(INIT_TABLES));
+    render();
+  }
+}
+function exportHTML() {
+  const data = JSON.stringify(tables);
+  const src = document.documentElement.outerHTML;
+  const updated = src.replace(
+    /const INIT_TABLES = \[[\s\S]*?\];/,
+    'const INIT_TABLES = ' + data + ';'
+  );
+  const blob = new Blob([updated], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'plan-de-table-mariage.html';
+  a.click();
+}
+
+render();
+</script>
+
+
+</body></html>
